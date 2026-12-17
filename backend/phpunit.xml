@@ -19,6 +19,12 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Test-only encryption key (random 32 bytes, never used outside the test suite).
+             Required because CI has no .env and models encrypt values via Crypt:: -->
+        <env name="APP_KEY" value="base64:5LSXVvscw1BKl30P/DhXV2TAI7vhNrH47OO5z04Y9A0="/>
+        <!-- Use the database translation cache in tests instead of the production
+             default (redis) — CI runners have no Redis server available. -->
+        <env name="TRANSLATION_CACHE_DRIVER" value="database"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
