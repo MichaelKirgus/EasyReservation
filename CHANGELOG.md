@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.4.5 (2026-12-17) — Security release
+
+Rebuilds both images on the latest patched base components and repairs the CI test suite (red since v1.4.4):
+
+### Base image / runtime components
+
+- **PHP 8.3.38** in the backend (`php:8.3-fpm-alpine` floating tag, published 2026-12-17), fixing the [December 2026 PHP security releases](https://www.php.net/archive/2026.php#2026-12-17-1) — 15 vulnerabilities, five critical (CVSS 9.2–9.3), including:
+  - CVE-2026-151070 — MySQL string-escaping bypass with the gb18030 charset allows SQL injection via `mysqli_real_escape_string()`, `PDO::quote()` and emulated PDO prepares — the most relevant fix for this app's PDO/MySQL stack
+  - CVE-2026-150739 — unbounded loop in `DateTimeZone::getTransitions()` (denial of service)
+  - CVE-2026-150691 / CVE-2026-150690 — OPcache/JIT memory corruption (critical)
+  - CVE-2026-151113 / CVE-2026-150630 — Apache-module use-after-free / memory corruption (critical; not applicable to the FPM image, fixed regardless)
+  - CVE-2024-8928 — temporary files left behind by aborted requests can fill the disk
+- **nginx** patched against the [December 9, 2026 nginx security release](https://nginx.org/en/security_advisories.html) — 6 advisories, fixed in mainline 1.31.11 and stable 1.30.9:
+  - frontend: `nginx:alpine` now resolves to **1.31.11**
+  - backend: Alpine v3.25's nginx package is now **1.30.9-r0**
+  - CVE-2026-137663 (use-after-free when discarding request body), CVE-2026-141128 (TLS 1.3 keepalive segfault), CVE-2026-141132 (buffer overflow with `underscores_in_headers` and FastCGI/uwsgi/SCGI backends), CVE-2026-141133 (memory disclosure via `$document_root`), CVE-2026-141135 (HTTP/3 OCSP use-after-free), CVE-2026-141138 (`ngx_http_mp4_module` buffer overflow)
+- **Node.js v22.24.0** for the frontend build stage (floating `node:22` tag), picking up the [December 9, 2026 Node.js security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) for the 22.x LTS line.
+- Backend base is now on **Alpine v3.25**; curl, brotli-libs and the remaining Alpine packages refresh via the existing `apk upgrade --available` step.
+
+### CI test suite
+
+The Backend Tests workflow failed with 66 tests since v1.4.4: CI has no `.env` (encrypted model attributes threw `MissingAppKeyException`) and no Redis server (`TranslationService->flush()` during login threw `RedisException` with the default redis translation-cache driver). `backend/phpunit.xml` now provides a test-only `APP_KEY` and selects the `database` translation-cache driver (the `translations` table is created by the existing migration). The suite passes again — 241 tests, verified against a PHP 8.3 runtime matching CI. No application code changed.
+
 ## v1.4.4 (2026-11-19) — Security release
 
 Rebuilds both images on the latest patched base components and updates all PHP/JS application dependencies to their fixed versions:
