@@ -30,5 +30,11 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Create empty .env
+        # Tests get all config from phpunit.xml. An existing (empty) .env
+        # prevents Dotenv's suppressed missing-file read warning from being
+        # misattributed as a per-test warning by Collision's test printer.
+        run: touch .env
+
       - name: Run backend tests
         run: composer test
