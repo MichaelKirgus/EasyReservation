@@ -62,7 +62,7 @@ class ScheduledTaskController extends Controller
             // Calculate next_run_at from cron expression
             $task = new ScheduledTask();
             $task->fill($data);
-            $data['next_run_at'] = $task->next_run_at;
+            $data['next_run_at'] = $task->computeNextRunAt();
         }
         
         $task = ScheduledTask::create($data);
@@ -106,7 +106,7 @@ class ScheduledTaskController extends Controller
             // Calculate next_run_at from cron expression
             $tempTask = new ScheduledTask();
             $tempTask->fill($data);
-            $data['next_run_at'] = $tempTask->next_run_at;
+            $data['next_run_at'] = $tempTask->computeNextRunAt();
         }
 
         // If scheduling parameters changed, make the task runnable again.
