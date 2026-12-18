@@ -20,7 +20,12 @@ class ScheduledTaskService
         
         foreach ($tasks as $task) {
             // Handle cron-based scheduling
-            if (!empty($task->cron_expression)) {
+            if (!empty($task->cron_expression) && $task->next_run_at === null) {
+                // Only compute a MISSING next_run_at here. Recomputing from
+                // now() on every pass would push next_run_at one occurrence
+                // into the future before the due-check below runs, making the
+                // task never due. Recomputation after a run or skip happens
+                // there, based on last_run_at.
                 $this->updateCronRunTime($task);
             }
             // Handle relative time scheduling (existing logic)
@@ -133,7 +138,7 @@ class ScheduledTaskService
     private function updateCronRunTime(ScheduledTask $task): void
     {
         try {
-            $nextRunAtRaw = $task->getNextRunAtAttribute();
+            $nextRunAtRaw = $task->computeNextRunAt();
 
             if (!$nextRunAtRaw) {
                 return;

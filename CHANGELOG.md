@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.4.6 (2026-12-18) — Bugfix release
+
+Fixes scheduled task execution. Cron-based tasks were either re-running every minute or — with `skip_if_overdue` enabled — silently skipped forever, because the stored `next_run_at` was never advanced after creation. Absolute-time (`run_at`) tasks were verified unaffected.
+
+### Scheduled task scheduling
+
+- **Fix frozen `next_run_at` (cron tasks re-ran every minute or were skipped forever):** `ScheduledTask::getNextRunAtAttribute()` was implicitly registered by Laravel as a get-mutator for the `next_run_at` attribute, so every PHP read returned a freshly computed next-run time instead of the stored value. `ScheduledTaskService::updateCronRunTime()`'s "has it changed?" check then compared the computed value against itself and never persisted an update — the stored `next_run_at` stayed frozen at its creation value, and the SQL due-check (`next_run_at <= now()`) remained true forever. The method is now a plain `computeNextRunAt()` (no longer a mutator); the service and controller call sites were updated accordingly.
+- **Fix due-check ordering (tasks would never become due once the above was fixed):** `runDueTasks()` recomputed `next_run_at` from `now()` *before* the due-check on every pass; `getNextRunDate()` always returns a time strictly after its base, so every task was pushed one occurrence into the future before it could be due. `next_run_at` is now only computed when missing; recomputation after a run or skip (based on `last_run_at`) is unchanged. Existing tasks with a stale stored value self-heal on the first tick after deploy.
+- **Bound the scheduler mutex TTL:** the live schedule (`bootstrap/app.php`) used `withoutOverlapping()` without an expiry — a scheduler container killed mid-run (e.g. during a redeploy) leaked the Redis lock and silently blocked all scheduled dispatch for up to 24 h. Both scheduler events now use `withoutOverlapping(5)`; both complete in ~1 s.
+
+### Tests
+
+- New `ScheduledTaskCronSchedulingTest` regression suite: an hourly cron task runs exactly once per scheduled hour (not every minute), a missing `next_run_at` is computed and persisted, and absolute-time tasks keep working. Verified red-before/green-after the fix. Full suite: 244 tests, 766 assertions, green.
+
 ## v1.4.5 (2026-12-17) — Security release
 
 Rebuilds both images on the latest patched base components and repairs the CI test suite (red since v1.4.4):

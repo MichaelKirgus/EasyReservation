@@ -120,8 +120,15 @@ class ScheduledTask extends Model
     /**
      * Calculate the next run time from a cron expression.
      * Returns the next datetime when the task should run based on the cron pattern.
+     *
+     * NOTE: This must NOT be named getNextRunAtAttribute() — Laravel would then
+     * register it as a get-mutator for the "next_run_at" attribute and shadow
+     * the stored value on every PHP read. That froze next_run_at at its creation
+     * value (the "has it changed?" check compared the computed value against
+     * itself), so the SQL due-check stayed true forever and cron tasks re-ran
+     * every minute.
      */
-    public function getNextRunAtAttribute()
+    public function computeNextRunAt()
     {
         if (!$this->cron_expression) {
             return null;

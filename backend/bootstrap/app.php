@@ -14,10 +14,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
         // Run the command-based scheduler every minute
-        $schedule->command('scheduled-tasks:run')->everyMinute()->withoutOverlapping();
+        // withoutOverlapping(5): bound the mutex TTL to 5 minutes. With the
+        // 1440-minute default, a scheduler container killed mid-run (e.g. during
+        // a redeploy) leaks the lock into Redis and silently blocks ALL future
+        // dispatches for up to 24h. Both events finish in ~1s, so 5 minutes is safe.
+        $schedule->command('scheduled-tasks:run')->everyMinute()->withoutOverlapping(5);
 
         // Run the job-based scheduler every minute (alternative approach)
-        $schedule->job(new \App\Jobs\CheckScheduledTasksJob)->everyMinute()->withoutOverlapping();
+        $schedule->job(new \App\Jobs\CheckScheduledTasksJob)->everyMinute()->withoutOverlapping(5);
 
         // Register heartbeat worker job
         $schedule->job(new \App\Jobs\WorkerHeartbeatJob)->everyMinute();
