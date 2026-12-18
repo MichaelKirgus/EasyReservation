@@ -36,35 +36,44 @@ class ActionListActionFactory extends Factory
     }
 
     /**
-     * Email action sending a template to reservations.
+     * Email action sending a template to reservation attendees.
+     *
+     * Config shape mirrors ActionListService::executeEmailAction:
+     * 'template_id' + a 'recipients' flag array ('audience' would be ignored).
      */
     public function emailAction(\App\Models\EmailTemplate $template): static
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'email',
-            'config' => ['template_id' => $template->id, 'audience' => 'reservations'],
+            'config' => ['template_id' => $template->id, 'recipients' => ['attendees' => true]],
         ]);
     }
 
     /**
-     * Webhook action.
+     * Webhook action firing a webhook template.
+     *
+     * Config shape mirrors ActionListService::executeWebhookAction:
+     * the service reads 'webhook_template_id', not a raw URL.
      */
-    public function webhookAction(string $url): static
+    public function webhookAction(\App\Models\WebhookTemplate $template): static
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'webhook',
-            'config' => ['url' => $url, 'payload_template' => '{}'],
+            'config' => ['webhook_template_id' => $template->id],
         ]);
     }
 
     /**
      * Setting-change action.
+     *
+     * Config shape mirrors ActionListService::executeChangeSettingAction:
+     * 'setting_key' + 'setting_value' (not 'setting_name'/'value').
      */
     public function settingAction(string $name, mixed $value): static
     {
         return $this->state(fn (array $attributes) => [
             'type' => 'change_setting',
-            'config' => ['setting_name' => $name, 'value' => $value],
+            'config' => ['setting_key' => $name, 'setting_value' => $value],
         ]);
     }
 

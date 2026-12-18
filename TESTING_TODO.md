@@ -41,8 +41,9 @@ This checklist tracks application behavior that still needs automated coverage. 
 - [x] Scheduled-task creation validation, cron next-run parsing, run-now queue dispatch
 - [ ] Scheduled-task CRUD, activation/deactivation, clone, due-task execution, and failure history
 - [x] Action-list creation with actions and action CRUD/delete behavior
-- [ ] Action-list update/clone, active/moderation flags, enabled/disabled execution behavior
-- [ ] Action-list execution for email, webhook, setting-change, archive, and purge actions
+- [ ] Action-list update/clone endpoints
+- [x] Active/moderation flags, enabled/disabled execution behavior (`backend/tests/Feature/ActionListExecutionTest.php`)
+- [x] Action-list execution for email, webhook, setting-change, archive, guest-token, data-portability, wait, and rate-limit actions (`backend/tests/Feature/ActionListExecutionTest.php` — 26 tests; note: there is no "purge" action type in the codebase)
 - [ ] Scheduler authorization and moderation dashboard public URL
 
 ### Data Integrity And Privacy
@@ -75,7 +76,7 @@ This checklist tracks application behavior that still needs automated coverage. 
 - [ ] Validation-rule webhook-template integration and all condition-type edge cases
 - [ ] Event-trigger update, delete, simulate, cooldown/delay behavior
 - [ ] Webhook-template CRUD, clone, test, HTTP fake success/failure
-- [ ] Action-list webhook/email execution with fakes
+- [x] Action-list webhook/email execution with fakes (`backend/tests/Feature/ActionListExecutionTest.php` — `Http::fake` + `Queue::fake`)
 - [ ] Placeholder service coverage for context, recipient, event, reservation, and runtime tokens
 
 ### Email And Mail Transport
@@ -129,6 +130,13 @@ This checklist tracks application behavior that still needs automated coverage. 
 - [ ] Add coverage reporting after representative domain coverage exists
 - [ ] Add PHP formatting/static analysis and frontend lint/type checks
 - [ ] Document focused commands for every test domain
+
+## Known Gaps And Notes (2026-12-18, action-list execution suite)
+
+- `remove_attendees_from_reservation_list` and `remove_attendees_from_waitlist` are **characterized-broken** pending a GitHub issue (nonexistent `event_id` column — the double-quoted WHERE degrades to a never-true string comparison, so the delete silently removes 0 rows and is logged as success; unscoped global waitlist wipe). Current behavior pinned by `backend/tests/Feature/ActionListExecutionTest.php` (`test_remove_attendees_from_reservation_list_is_a_silent_no_op`, `test_remove_attendees_from_waitlist_wipes_all_pending_entries_globally`); update those tests when the actions are fixed.
+- `DataPortabilityTableService::resolveSelectedTables()` bare-name filtering is not exercised by the suite: sqlite's `Schema::getTableListing()` returns schema-qualified names (`main.reservations`), so the filter cannot match on sqlite (works on MySQL/prod). Needs a unit test with a stubbed table list.
+- `EmailBroadcastService::collectRecipients()` selects rows without the `email_encrypted` flag → reservation/waitlist recipients carry ciphertext emails into `SendMailJob` (decrypted at send time, delivery OK), but dedup cannot collapse same-address reservation+waitlist pairs and `{{email}}` placeholders carry ciphertext. Pinned by `test_email_action_attendee_and_waitlist_emails_stay_encrypted_and_skip_deduplication`; candidate for a separate issue.
+- `SendMailJob` sends raw closure mail (`Mail::mailer($name)->send([], [], fn)`), which `Mail::fake()` cannot observe — the suite asserts dispatch via `Queue::fake()` + `SendMailJob` property reflection instead.
 
 ## Definition Of Done For A Domain
 
